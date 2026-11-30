@@ -95,7 +95,7 @@ def _validate_call(call: FunctionCall, function: FunctionDefinition) -> None:
 def build_function_call(
     prompt: str,
     *,
-    functions: list[FunctionDefinition | dict[str, Any]] | None = None,
+    functions: list[FunctionDefinition] | None = None,
     functions_definition: str | Path | None = None,
     model: Small_LLM_Model | None = None,
 ) -> dict[str, Any]:
@@ -119,6 +119,7 @@ def build_function_call(
         raise ValueError("prompt must be a non-empty string")
     if functions is None and functions_definition is None:
         raise ValueError("functions or functions_definition must be provided")
+    assert functions is not None
     definitions = [
         item
         if isinstance(item, FunctionDefinition)
