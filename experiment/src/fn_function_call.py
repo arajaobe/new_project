@@ -117,19 +117,13 @@ def build_function_call(
     """
     if not isinstance(prompt, str) or not prompt.strip():
         raise ValueError("prompt must be a non-empty string")
-    if functions is None and functions_definition is None:
-        raise ValueError("functions or functions_definition must be provided")
-    assert functions is not None
-    definitions = [
-        item
-        if isinstance(item, FunctionDefinition)
-        else FunctionDefinition.model_validate(item)
-        for item in (
-            functions
-            if functions is not None
-            else load_function_definitions(functions_definition)
+    if functions is not None:
+        definitions = functions
+    else:
+        assert functions_definition is not None
+        definitions = load_function_definitions(
+            functions_definition
         )
-    ]
     inference_model = model or Small_LLM_Model(device="cpu")
     function = select_function(prompt, definitions, inference_model)
     call = FunctionCall(

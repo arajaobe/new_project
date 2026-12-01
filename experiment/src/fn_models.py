@@ -71,6 +71,17 @@ class FunctionCall(BaseModel):
     parameters: dict[str, Any]
 
 
+def validate_unique_function_names(
+    functions: list[FunctionDefinition],
+) -> None:
+    """Reject function definitions that reuse a function name."""
+    names: set[str] = set()
+    for function in functions:
+        if function.name in names:
+            raise ValueError(f"Duplicate function name: {function.name!r}")
+        names.add(function.name)
+
+
 def load_function_definitions(
     functions_definition: str | Path,
 ) -> list[FunctionDefinition]:
@@ -83,7 +94,9 @@ def load_function_definitions(
         Validated function definitions from the file.
     """
     with Path(functions_definition).open(encoding="utf-8") as file:
-        return [
+        functions = [
             FunctionDefinition.model_validate(item)
             for item in json.load(file)
         ]
+        validate_unique_function_names(functions)
+        return functions

@@ -220,11 +220,13 @@ def _unused_candidates(
     Returns:
         Candidate values that do not equal any previously used value.
     """
-    return [
-        candidate
-        for candidate in candidates
-        if not any(candidate == used for used in used_values)
-    ]
+    unused = candidates.copy()
+    for used in used_values:
+        for index, candidate in enumerate(unused):
+            if candidate == used:
+                unused.pop(index)
+                break
+    return unused
 
 
 def _fallback_value(definition: ParameterDefinition) -> Any:
