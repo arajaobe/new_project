@@ -1,6 +1,16 @@
 FUNCTIONS ?= data/input/functions_definition.json
 INPUT ?= data/input/function_calling_tests.json
 OUTPUT ?= data/output/function_calling_results.json
+GOINFRE := /goinfre/$(USER)
+
+# On 42 machines, keep the uv cache, the model and temp files in goinfre.
+# Elsewhere (no /goinfre), keep the default locations.
+ifneq ($(wildcard /goinfre),)
+export UV_CACHE_DIR := $(GOINFRE)/.cache/uv
+export HF_HOME := $(GOINFRE)/.huggingface
+export TMPDIR := $(GOINFRE)/tmp
+$(shell mkdir -p "$(UV_CACHE_DIR)" "$(HF_HOME)" "$(TMPDIR)")
+endif
 
 
 install:
@@ -22,14 +32,19 @@ debug:
 
 
 clean:
-	rm -rf __pycache__ .mypy_cache .pytest_cache graph_pac/.mypy_cache
+	rm -rf __pycache__ .mypy_cache .pytest_cache
 	find . -type d -name "__pycache__" -exec rm -rf {} + 2>/dev/null || true
 	find . -type f -name "*.pyc" -delete
 
 
 lint:
-	flake8 .
-	mypy . --warn-return-any --warn-unused-ignores --ignore-missing-imports --disallow-untyped-defs --check-untyped-defs
+	uv run flake8 .
+	uv run mypy . --warn-return-any --warn-unused-ignores --ignore-missing-imports --disallow-untyped-defs --check-untyped-defs
 
 
-.PHONY: install run debug clean lint
+lint-strict:
+	uv run flake8 .
+	uv run mypy . --strict
+
+
+.PHONY: install run debug clean lint lint-strict

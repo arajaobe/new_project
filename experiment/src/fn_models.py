@@ -1,19 +1,12 @@
+"""Define and validate schemas for function definitions and calls."""
+
 import json
 from pathlib import Path
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 
-JSON_TYPES = {
-    "string",
-    "number",
-    "integer",
-    "boolean",
-    "object",
-    "array",
-    "null",
-}
 JsonType = Literal[
     "string",
     "number",
@@ -71,6 +64,47 @@ class FunctionCall(BaseModel):
     parameters: dict[str, Any]
 
 
+class PromptEntry(BaseModel):
+    """One entry of the prompt input file.
+
+    Attributes:
+        prompt: Natural-language request to turn into a function call.
+    """
+
+    model_config = ConfigDict(extra="ignore")
+
+    prompt: str
+
+
+def load_prompts(data: Any) -> tuple[list[str], list[str]]:
+    """Validate parsed prompt-file content and collect its prompts.
+
+    Args:
+        data: Parsed JSON content of the prompt input file.
+
+    Returns:
+        The valid prompts, and one warning message per skipped entry.
+
+    Raises:
+        ValueError: If the content is not a JSON array.
+    """
+    if not isinstance(data, list):
+        raise ValueError(
+            f"expected a JSON array of objects, got {type(data).__name__}"
+        )
+    prompts: list[str] = []
+    warnings: list[str] = []
+    for index, item in enumerate(data, start=1):
+        try:
+            prompts.append(PromptEntry.model_validate(item).prompt)
+        except ValidationError:
+            warnings.append(
+                f"Skipping entry {index}: expected an object with a "
+                "string \"prompt\" key"
+            )
+    return prompts, warnings
+
+
 def validate_unique_function_names(
     functions: list[FunctionDefinition],
 ) -> None:
@@ -92,11 +126,15 @@ def load_function_definitions(
 
     Returns:
         Validated function definitions from the file.
+
+    Raises:
+        ValueError: If the file is not a non-empty JSON array or reuses a
+            function name.
     """
     with Path(functions_definition).open(encoding="utf-8") as file:
-        functions = [
-            FunctionDefinition.model_validate(item)
-            for item in json.load(file)
-        ]
-        validate_unique_function_names(functions)
-        return functions
+        data = json.load(file)
+    if not isinstance(data, list) or not data:
+        raise ValueError("expected a non-empty JSON array of functions")
+    functions = [FunctionDefinition.model_validate(item) for item in data]
+    validate_unique_function_names(functions)
+    return functions

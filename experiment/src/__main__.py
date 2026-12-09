@@ -1,3 +1,5 @@
+"""Run the function-calling application as a Python module."""
+
 from .main import main
 import sys
 
