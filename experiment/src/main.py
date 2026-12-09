@@ -1,3 +1,5 @@
+"""Parse inputs, run function calls, and write results to a JSON file."""
+
 import argparse
 import json
 import sys
@@ -6,7 +8,7 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
-from .fn_models import load_function_definitions
+from .fn_models import load_function_definitions, load_prompts
 
 
 def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
@@ -94,7 +96,7 @@ def main(argv: Sequence[str] | None = None) -> None:
 
     try:
         with args.input.open(encoding="utf-8") as file:
-            prompts = json.load(file)
+            prompts, warnings = load_prompts(json.load(file))
     except json.JSONDecodeError as error:
         print(
             f"Invalid JSON in prompt input file '{args.input}' "
@@ -110,12 +112,23 @@ def main(argv: Sequence[str] | None = None) -> None:
             flush=True,
         )
         sys.exit(1)
+    except ValueError as error:
+        print(
+            f"Invalid prompt input file '{args.input}': {error}",
+            file=sys.stderr,
+            flush=True,
+        )
+        sys.exit(1)
+    for warning in warnings:
+        print(warning, file=sys.stderr, flush=True)
 
     try:
-        from .fn_function_call import build_function_call
+        from .fn_function_call import build_function_call, fallback_call
+        from .fn_tokens import load_token_table
         from llm_sdk import Small_LLM_Model
 
         model = Small_LLM_Model(device="cpu")
+        table = load_token_table(model)
     except KeyboardInterrupt:
         print(
             "\nInterrupted while loading the language model.",
@@ -123,38 +136,46 @@ def main(argv: Sequence[str] | None = None) -> None:
             flush=True,
         )
         sys.exit(130)
+    except (OSError, ValueError) as error:
+        print(
+            f"Could not load the language model or its vocabulary: {error}",
+            file=sys.stderr,
+            flush=True,
+        )
+        sys.exit(1)
 
     args.output.parent.mkdir(parents=True, exist_ok=True)
     with args.output.open("w", encoding="utf-8") as file:
         file.write("[\n")
-        for index, prompt in enumerate(prompts):
-            try:
-                result = build_function_call(
-                    prompt["prompt"],
-                    functions=functions,
-                    model=model,
-                )
-                result = {"prompt": prompt["prompt"], **result}
-                serialized = json.dumps(result, indent=2)
-            except Exception as error:
+        try:
+            for index, prompt in enumerate(prompts):
+                try:
+                    call = build_function_call(
+                        prompt,
+                        functions=functions,
+                        model=model,
+                        table=table,
+                    )
+                except Exception as error:
+                    print(
+                        f"Error processing prompt {index + 1}: {error}; "
+                        f"falling back to {functions[0].name!r}",
+                        file=sys.stderr,
+                        flush=True,
+                    )
+                    call = fallback_call(functions[0])
+                serialized = json.dumps({"prompt": prompt, **call}, indent=2)
+                if index:
+                    file.write(",\n")
+                file.write(serialized)
+                file.flush()
                 print(
-                    f"Error processing prompt {index+1}: {error}",
-                    file=sys.stderr,
+                    f"Processed prompt {index + 1}/{len(prompts)}",
                     flush=True,
                 )
-                result = {
-                    "prompt": prompt["prompt"].strip(),
-                    "name": "",
-                    "parameters": {}
-                }
-                serialized = json.dumps(result, indent=2)
-            if index:
-                file.write(",\n")
-            file.write(serialized)
-            file.flush()
-            print(f"Processed prompt {index+1}/{len(prompts)}", flush=True)
-            print(serialized, flush=True)
-        file.write("\n]\n")
+                print(serialized, flush=True)
+        finally:
+            file.write("\n]\n")
 
 
 if __name__ == "__main__":
