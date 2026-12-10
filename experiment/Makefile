@@ -3,8 +3,6 @@ INPUT ?= data/input/function_calling_tests.json
 OUTPUT ?= data/output/function_calling_results.json
 GOINFRE := /goinfre/$(USER)
 
-# On 42 machines, keep the uv cache, the model and temp files in goinfre.
-# Elsewhere (no /goinfre), keep the default locations.
 ifneq ($(wildcard /goinfre),)
 export UV_CACHE_DIR := $(GOINFRE)/.cache/uv
 export HF_HOME := $(GOINFRE)/.huggingface

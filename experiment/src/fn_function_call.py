@@ -30,8 +30,6 @@ FALLBACK_VALUES: dict[str, Any] = {
 }
 
 
-# Generic examples, unrelated to any input file, that show the model how a
-# described value ("uppercase letters", "dashes") becomes an actual value.
 PARAMETER_EXAMPLES = (
     "Examples with other functions:\n"
     "fn_count_matches(text: string, pattern: string), request: How many "
@@ -104,7 +102,7 @@ def select_function(
         prompt: User request to interpret.
         functions: Function definitions available for selection.
         model: Model used to score tokens.
-        table: Token bytes and token groups.
+        table: Token texts and token groups.
 
     Returns:
         The selected function definition.
@@ -169,7 +167,7 @@ def generate_parameters(
         prompt: User request to take the values from.
         function: Function whose parameters must be filled in.
         model: Model used to score tokens.
-        table: Token bytes and token groups.
+        table: Token texts and token groups.
 
     Returns:
         The parameter values, with numbers as floats.
@@ -284,7 +282,7 @@ def build_function_call(
         prompt: Non-empty user request to interpret.
         functions: Function definitions to choose from.
         model: Model used to score tokens.
-        table: Token bytes and token groups.
+        table: Token texts and token groups.
 
     Returns:
         A mapping with the selected function name and its parameters.
