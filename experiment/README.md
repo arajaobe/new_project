@@ -95,7 +95,9 @@ At startup the decoder asks the model for the text of every token with the
 public `decode([token_id])` method (the number of tokens is the length of one
 logits vector). This takes under a second and avoids having to undo the
 byte-level encoding of the vocab file (where, for example, `Ġ` stands for a
-space). Special tokens decode to an empty string and are never allowed. The
+space). Special tokens (`<|endoftext|>`, `<|im_end|>`, `<think>`, ...) come
+after the normal vocabulary, starting at the ID that `encode("<|endoftext|>")`
+returns; they get an empty text and are never allowed. The
 tokens are then sorted once into groups:
 
 - **plain string tokens**: no quote, no backslash, no control character; they

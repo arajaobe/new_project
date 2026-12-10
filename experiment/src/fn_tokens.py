@@ -91,7 +91,10 @@ def load_token_table(model: Small_LLM_Model) -> TokenTable:
     if vocab_size == 0:
         raise ValueError("The model reported an empty vocabulary")
 
-    texts = [model.decode([token_id]) for token_id in range(vocab_size)]
+    first_special = model.encode("<|endoftext|>")[0].tolist()
+    vocab_end = first_special[0] if len(first_special) == 1 else vocab_size
+    texts = [model.decode([token_id]) for token_id in range(vocab_end)]
+    texts += [""] * (vocab_size - len(texts))
 
     plain: list[int] = []
     escape: list[int] = []
